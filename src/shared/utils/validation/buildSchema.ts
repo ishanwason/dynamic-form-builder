@@ -69,6 +69,10 @@ export function buildDefaultValues(fields: Field[]) {
       case 'multi-select':
         defaults[field.id] = []
         break
+      case 'calculation':
+        // Calculation fields start with null, will be computed on first render
+        defaults[field.id] = null
+        break
       case 'section-header':
         // Section headers don't have values
         break

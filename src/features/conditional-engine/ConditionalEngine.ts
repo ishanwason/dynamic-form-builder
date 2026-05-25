@@ -1,5 +1,5 @@
-import { Field, Condition } from '@/shared/types'
 import { fieldRegistry } from '@/features/fields/registry'
+import { Condition, Field } from '@/shared/types'
 
 export type ConditionalState = {
   visibility: Map<string, boolean>
@@ -7,29 +7,12 @@ export type ConditionalState = {
 }
 
 export class ConditionalEngine {
-  private fields: Field[]
-  private dependencyGraph: Map<string, Set<string>>
+  private fieldMap: Map<string, Field>
   private sortedFieldIds: string[]
 
   constructor(fields: Field[]) {
-    this.fields = fields
-    this.dependencyGraph = this.buildDependencyGraph(fields)
+    this.fieldMap = new Map(fields.map((f) => [f.id, f]))
     this.sortedFieldIds = this.topologicalSort(fields)
-  }
-
-  private buildDependencyGraph(fields: Field[]): Map<string, Set<string>> {
-    const graph = new Map<string, Set<string>>()
-
-    fields.forEach((field) => {
-      field.conditions.forEach((condition) => {
-        if (!graph.has(condition.targetFieldId)) {
-          graph.set(condition.targetFieldId, new Set())
-        }
-        graph.get(condition.targetFieldId)!.add(field.id)
-      })
-    })
-
-    return graph
   }
 
   private topologicalSort(fields: Field[]): string[] {
@@ -96,7 +79,7 @@ export class ConditionalEngine {
 
     // Evaluate in topological order
     this.sortedFieldIds.forEach((fieldId) => {
-      const field = this.fields.find((f) => f.id === fieldId)
+      const field = this.fieldMap.get(fieldId)
       if (!field) return
       let isVisible = field.defaultVisible !== undefined ? field.defaultVisible : true
       let isRequired = 'required' in field.config ? field.config.required : false
@@ -111,11 +94,7 @@ export class ConditionalEngine {
         if (!targetIsVisible) return
 
         // Evaluate condition
-        const conditionMet = this.evaluateCondition(
-          condition,
-          targetValue,
-          condition.targetFieldId
-        )
+        const conditionMet = this.evaluateCondition(condition, targetValue, condition.targetFieldId)
 
         if (conditionMet) {
           if (condition.effect === 'show') isVisible = true
@@ -142,16 +121,12 @@ export class ConditionalEngine {
     targetValue: unknown,
     targetFieldId: string
   ): boolean {
-    const targetField = this.fields.find((f) => f.id === targetFieldId)
+    const targetField = this.fieldMap.get(targetFieldId)
     if (!targetField) return false
 
     const definition = fieldRegistry.get(targetField.type)
     if (!definition) return false
 
-    return definition.evaluateCondition(
-      targetValue,
-      condition.operator,
-      condition.value
-    )
+    return definition.evaluateCondition(targetValue, condition.operator, condition.value)
   }
 }

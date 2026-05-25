@@ -1,5 +1,5 @@
-import { useMemo } from 'react'
-import { useWatch } from 'react-hook-form'
+import { useMemo, useEffect } from 'react'
+import { useWatch, Controller } from 'react-hook-form'
 import { CalculationField, FieldDefinition, AggregationType } from '@/shared/types'
 import { Input } from '@/shared/components'
 
@@ -131,10 +131,27 @@ export const calculationFieldDefinition: FieldDefinition<CalculationField> = {
     }, [field, formValues])
 
     return (
-      <Input
-        value={calculatedValue ?? '—'}
-        disabled
-        readOnly
+      <Controller
+        name={field.id}
+        control={control}
+        defaultValue={calculatedValue}
+        render={({ field: formField }) => {
+          // eslint-disable-next-line react-hooks/rules-of-hooks
+          useEffect(() => {
+            // Sync calculated value to form state whenever it changes
+            if (formField.value !== calculatedValue) {
+              formField.onChange(calculatedValue)
+            }
+          }, [calculatedValue, formField])
+
+          return (
+            <Input
+              value={calculatedValue ?? '—'}
+              disabled
+              readOnly
+            />
+          )
+        }}
       />
     )
   },
